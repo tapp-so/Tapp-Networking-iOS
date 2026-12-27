@@ -27,9 +27,16 @@ public final class NetworkClient: NetworkClientProtocol {
             } else if let data = data {
                 if let serverError = data.serverError {
                     completion?(Result.failure(serverError))
+                } else if let statusError = HTTPStatusError(response: response, data: data) {
+                    // A response outside 200-299 is a failure even when its body is valid JSON.
+                    // Without this, callers try to decode an error body as their success model
+                    // and report a decoding error that hides the real cause.
+                    completion?(Result.failure(statusError))
                 } else {
                     completion?(Result.success(data))
                 }
+            } else if let statusError = HTTPStatusError(response: response, data: nil) {
+                completion?(Result.failure(statusError))
             }
         }
         dataTask.resume()
